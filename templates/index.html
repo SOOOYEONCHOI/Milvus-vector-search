@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Milvus 벡터 검색 서비스</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #4facfe;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        textarea.form-control {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+        }
+
+        .btn-danger:hover {
+            box-shadow: 0 10px 20px rgba(255, 107, 107, 0.3);
+        }
+
+        .results {
+            margin-top: 20px;
+        }
+
+        .result-item {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .result-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .result-text {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .result-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .score {
+            background: #4facfe;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px solid #f5c6cb;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px solid #c3e6cb;
+        }
+
+        .info-card {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .info-card h3 {
+            color: #1976d2;
+            margin-bottom: 10px;
+        }
+
+        .info-card p {
+            color: #424242;
+            margin-bottom: 5px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .main-content {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>===== Milvus 벡터 검색 서비스</h1>
+            <p>LangChain과 Milvus를 활용한 지능형 문서 검색</p>
+        </div>
+
+        <div class="main-content">
+            <div class="grid">
+                <!-- 검색 섹션 -->
+                <div class="section">
+                    <h2>===== 문서 검색</h2>
+                    <form id="searchForm">
+                        <div class="form-group">
+                            <label for="searchQuery">검색 쿼리</label>
+                            <input type="text" id="searchQuery" class="form-control" 
+                                   placeholder="검색하고 싶은 내용을 입력하세요..." required>
+                        </div>
+                        <div class="form-group">
+                            <label for="topK">결과 개수</label>
+                            <input type="number" id="topK" class="form-control" 
+                                   value="5" min="1" max="20">
+                        </div>
+                        <button type="submit" class="btn">===== 검색</button>
+                    </form>
+
+                    <div id="searchResults" class="results"></div>
+                </div>
+
+                <!-- 문서 추가 섹션 -->
+                <div class="section">
+                    <h2>===== 문서 추가</h2>
+                    <form id="addDocumentForm">
+                        <div class="form-group">
+                            <label for="documents">문서 내용 (한 줄에 하나씩)</label>
+                            <textarea id="documents" class="form-control" 
+                                      placeholder="추가할 문서들을 한 줄에 하나씩 입력하세요..."></textarea>
+                        </div>
+                        <button type="submit" class="btn">===== 문서 추가</button>
+                    </form>
+
+                    <div id="addResult"></div>
+                </div>
+            </div>
+
+            <!-- 컬렉션 관리 섹션 -->
+            <div class="section">
+                <h2>===== 컬렉션 관리</h2>
+                <div class="info-card">
+                    <h3>컬렉션 정보</h3>
+                    <p id="collectionInfo">로딩 중...</p>
+                </div>
+                <div class="info-card">
+                    <h3>컬렉션 상세 통계</h3>
+                    <div id="collectionStats">로딩 중...</div>
+                </div>
+                <div class="info-card">
+                    <h3>컬렉션 데이터 조회</h3>
+                    <div class="form-group">
+                        <label for="dataLimit">조회할 데이터 개수</label>
+                        <input type="number" id="dataLimit" class="form-control" value="50" min="1" max="1000">
+                    </div>
+                    <button id="viewData" class="btn">===== 데이터 조회</button>
+                    <div id="collectionData" class="results"></div>
+                </div>
+                <div style="margin-top: 20px;">
+                    <button id="refreshInfo" class="btn">===== 정보 새로고침</button>
+                    <button id="clearCollection" class="btn btn-danger">===== 컬렉션 삭제</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API 호출 함수
+        async function apiCall(url, options = {}) {
+            try {
+                const response = await fetch(url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'API 호출 실패');
+                }
+                
+                return data;
+            } catch (error) {
+                console.error('API 오류:', error);
+                throw error;
+            }
+        }
+
+        // 검색 폼 처리
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const query = document.getElementById('searchQuery').value;
+            const topK = parseInt(document.getElementById('topK').value);
+            const resultsDiv = document.getElementById('searchResults');
+            
+            resultsDiv.innerHTML = '<div class="loading">검색 중...</div>';
+            
+            try {
+                const data = await apiCall('/api/search', {
+                    method: 'POST',
+                    body: JSON.stringify({ query, top_k: topK })
+                });
+                
+                if (data.results.length === 0) {
+                    resultsDiv.innerHTML = '<div class="error">검색 결과가 없습니다.</div>';
+                    return;
+                }
+                
+                let html = `<h3>검색 결과 (${data.total}개)</h3>`;
+                data.results.forEach((result, index) => {
+                    html += `
+                        <div class="result-item">
+                            <div class="result-text">${result.text}</div>
+                            <div class="result-meta">
+                                <span>결과 #${index + 1}</span>
+                                <span class="score">유사도: ${(result.score * 100).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                resultsDiv.innerHTML = html;
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="error">검색 오류: ${error.message}</div>`;
+            }
+        });
+
+        // 문서 추가 폼 처리
+        document.getElementById('addDocumentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const documentsText = document.getElementById('documents').value;
+            const resultDiv = document.getElementById('addResult');
+            
+            if (!documentsText.trim()) {
+                resultDiv.innerHTML = '<div class="error">추가할 문서를 입력해주세요.</div>';
+                return;
+            }
+            
+            const documents = documentsText.split('\n').filter(doc => doc.trim());
+            
+            resultDiv.innerHTML = '<div class="loading">문서 추가 중...</div>';
+            
+            try {
+                const data = await apiCall('/api/documents', {
+                    method: 'POST',
+                    body: JSON.stringify({ documents })
+                });
+                
+                resultDiv.innerHTML = `<div class="success">${data.message}</div>`;
+                document.getElementById('documents').value = '';
+                refreshCollectionInfo();
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">문서 추가 오류: ${error.message}</div>`;
+            }
+        });
+
+        // 컬렉션 정보 새로고침
+        async function refreshCollectionInfo() {
+            const infoDiv = document.getElementById('collectionInfo');
+            const statsDiv = document.getElementById('collectionStats');
+            
+            infoDiv.textContent = '로딩 중...';
+            statsDiv.textContent = '로딩 중...';
+            
+            try {
+                // 기본 정보 조회
+                const data = await apiCall('/api/collection/info');
+                infoDiv.innerHTML = `
+                    <p><strong>컬렉션명:</strong> ${data.name}</p>
+                    <p><strong>문서 수:</strong> ${data.num_entities}개</p>
+                    <p><strong>상태:</strong> 활성</p>
+                `;
+                
+                // 상세 통계 조회
+                const stats = await apiCall('/api/collection/stats');
+                let statsHtml = `
+                    <p><strong>컬렉션명:</strong> ${stats.name}</p>
+                    <p><strong>문서 수:</strong> ${stats.num_entities}개</p>
+                    <p><strong>설명:</strong> ${stats.description || '설명 없음'}</p>
+                    <p><strong>스키마 필드:</strong></p>
+                    <ul>
+                `;
+                
+                stats.schema.fields.forEach(field => {
+                    statsHtml += `<li><strong>${field.name}</strong> (${field.type})`;
+                    if (field.is_primary) statsHtml += ' - Primary Key';
+                    if (field.auto_id) statsHtml += ' - Auto ID';
+                    if (field.max_length) statsHtml += ` - Max Length: ${field.max_length}`;
+                    if (field.dimension) statsHtml += ` - Dimension: ${field.dimension}`;
+                    statsHtml += '</li>';
+                });
+                statsHtml += '</ul>';
+                
+                statsDiv.innerHTML = statsHtml;
+            } catch (error) {
+                infoDiv.innerHTML = `<p style="color: red;">정보 로드 실패: ${error.message}</p>`;
+                statsDiv.innerHTML = `<p style="color: red;">통계 로드 실패: ${error.message}</p>`;
+            }
+        }
+
+        // 컬렉션 삭제
+        document.getElementById('clearCollection').addEventListener('click', async () => {
+            if (!confirm('정말로 컬렉션의 모든 데이터를 삭제하시겠습니까?')) {
+                return;
+            }
+            
+            try {
+                const data = await apiCall('/api/collection/clear', {
+                    method: 'DELETE'
+                });
+                
+                alert(data.message);
+                refreshCollectionInfo();
+            } catch (error) {
+                alert(`삭제 오류: ${error.message}`);
+            }
+        });
+
+        // 컬렉션 데이터 조회
+        document.getElementById('viewData').addEventListener('click', async () => {
+            const limit = parseInt(document.getElementById('dataLimit').value);
+            const dataDiv = document.getElementById('collectionData');
+            
+            dataDiv.innerHTML = '<div class="loading">데이터 조회 중...</div>';
+            
+            try {
+                const data = await apiCall(`/api/collection/data?limit=${limit}`);
+                
+                if (data.data.length === 0) {
+                    dataDiv.innerHTML = '<div class="error">조회된 데이터가 없습니다.</div>';
+                    return;
+                }
+                
+                let html = `<h4>컬렉션 데이터 (${data.count}개 / 최대 ${data.limit}개)</h4>`;
+                data.data.forEach((item, index) => {
+                    html += `
+                        <div class="result-item">
+                            <div class="result-meta">
+                                <span><strong>ID:</strong> ${item.id}</span>
+                            </div>
+                            <div class="result-text">${item.text}</div>
+                        </div>
+                    `;
+                });
+                
+                dataDiv.innerHTML = html;
+            } catch (error) {
+                dataDiv.innerHTML = `<div class="error">데이터 조회 오류: ${error.message}</div>`;
+            }
+        });
+
+        // 정보 새로고침 버튼
+        document.getElementById('refreshInfo').addEventListener('click', refreshCollectionInfo);
+
+        // 페이지 로드 시 컬렉션 정보 로드
+        document.addEventListener('DOMContentLoaded', refreshCollectionInfo);
+    </script>
+</body>
+</html>
